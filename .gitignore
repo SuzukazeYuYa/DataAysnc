@@ -1,0 +1,12 @@
+# 构建产物
+bin/
+obj/
+
+# IDE
+.vs/
+.idea/
+*.user
+*.suo
+
+# 本地临时
+*.log

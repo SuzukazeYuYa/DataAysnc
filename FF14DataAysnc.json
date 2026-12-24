@@ -1,0 +1,31 @@
+{
+  "Author": "Yuzi",
+  "Name": "角色配置同步",
+  "Punchline": "把当前角色的界面、键位等配置文件同步到其他角色",
+  "Description": "把勾选过的配置文件（HUD 布局、键位、操作设置等）从当前角色同步到其他角色的 FFXIV_CHR 文件夹。首次启动列出所有可同步文件供逐项开关，三种同步方式：手动、实时监听、登出时批量同步。新建或重建的角色（只有系统默认存档时）不会被当作同步源，需在窗口里用定向拷入从老角色初始化。角色私有数据（套装、热键栏、宏、物品顺序、肖像）默认不同步。",
+  "InternalName": "FF14DataAysnc",
+  "AssemblyVersion": "1.8.2.0",
+  "ApplicableVersion": "any",
+  "DalamudApiLevel": 15,
+  "Tags": [
+    "config",
+    "sync",
+    "hud",
+    "keybind",
+    "utility"
+  ],
+  "CategoryTags": [
+    "utility"
+  ],
+  "LoadRequiredState": 0,
+  "LoadSync": false,
+  "CanUnloadAsync": false
+}
+
+
+
+
+
+
+
+
