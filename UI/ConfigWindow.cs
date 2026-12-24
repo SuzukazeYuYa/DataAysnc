@@ -626,7 +626,7 @@ internal sealed class ConfigWindow : Window
                 }
                 else
                 {
-                    ImGui.TextDisabled("双向同步");
+                    ImGui.TextColored(new Vector4(0.55f, 0.85f, 0.60f, 1f), "双向同步");
                 }
 
                 // 只要能定位到目录就允许删：没有角色名的目录往往正是要清理的残留，
