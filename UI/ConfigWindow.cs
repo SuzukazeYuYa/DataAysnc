@@ -941,14 +941,15 @@ internal sealed class ConfigWindow : Window
         if (ImGui.Button("清空", new Vector2(60f, ImGui.GetFrameHeight())))
         {
             _log.Clear();
+            entries = _log.Snapshot();
         }
 
         ImGui.SameLine();
         ImGui.AlignTextToFramePadding();
-        ImGui.Checkbox("自动滚动", ref _autoScroll);
+        ImGui.Checkbox("跟随最新", ref _autoScroll);
 
         ImGui.SameLine();
-        ImGui.TextDisabled("表头竖线可左右拖动调整列宽，右键表格可重置");
+        ImGui.TextDisabled("日志同时写入 _FfxivDataSync\\sync.log，重启后仍在；右键表格可重置列宽");
 
         const ImGuiTableFlags flags = ImGuiTableFlags.Borders
                                       | ImGuiTableFlags.RowBg
@@ -956,7 +957,7 @@ internal sealed class ConfigWindow : Window
                                       | ImGuiTableFlags.ContextMenuInBody
                                       | ImGuiTableFlags.ScrollY;
 
-        const float timeWidth = 76f;
+        const float timeWidth = 104f;
 
         var logWidth = Cached(ref _logContentWidth, timeWidth, columnCount: 2, hasVerticalScrollbar: true);
         var logHeight = Math.Max(120f, ImGui.GetContentRegionAvail().Y - 8f);
@@ -972,12 +973,20 @@ internal sealed class ConfigWindow : Window
         // 没有表头行就没有可拖动的竖线，这张表也要有。
         ImGui.TableHeadersRow();
 
-        foreach (var entry in entries)
+        // 日志跨天也要能分辨，所以时间带日期；最新的排最上面，"跟随"就是贴住表格顶部。
+        if (_autoScroll && entries.Count > 0)
         {
+            ImGui.SetScrollHereY(0f);
+        }
+
+        for (var index = entries.Count - 1; index >= 0; index--)
+        {
+            var entry = entries[index];
+
             ImGui.TableNextRow();
 
             ImGui.TableNextColumn();
-            ImGui.TextDisabled($"{entry.Time:HH:mm:ss}");
+            ImGui.TextDisabled($"{entry.Time:MM-dd HH:mm:ss}");
 
             ImGui.TableNextColumn();
             var color = entry.Level switch
@@ -991,11 +1000,6 @@ internal sealed class ConfigWindow : Window
             ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X);
             ImGui.TextColored(color, entry.Message);
             ImGui.PopTextWrapPos();
-        }
-
-        if (_autoScroll && entries.Count > 0)
-        {
-            ImGui.SetScrollHereY(1f);
         }
 
         ImGui.EndTable();

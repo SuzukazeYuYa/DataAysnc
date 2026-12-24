@@ -22,7 +22,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly CharacterNameService _names;
     private readonly CharacterRegistry _registry;
     private readonly SyncStateStore _state;
-    private readonly SyncLog _log = new();
+    private readonly SyncLog _log;
     private readonly FileSyncService _sync;
     private readonly SaveWatcher _watcher;
     private readonly CharacterFolderCleanup _cleanup;
@@ -60,6 +60,9 @@ public sealed class Plugin : IDalamudPlugin
         _folders = new CharacterFolderService(_config, _locator, clientState, playerState, log);
         _folders.Refresh();
         _names = new CharacterNameService(_config, playerState);
+
+        // 日志要落到存档根目录下，而存档根是延迟解析的，所以这里传委托而不是路径。
+        _log = new SyncLog(() => _folders.BaseDirectory, log);
 
         _registry = new CharacterRegistry(_config, _log);
         _registry.RegisterBaseline(_folders.Folders, _folders.BaseDirectory);
@@ -112,6 +115,7 @@ public sealed class Plugin : IDalamudPlugin
         _sync.Dispose();
         _state.Flush();
         _config.Save();
+        _log.Dispose();
         _windows.RemoveAllWindows();
     }
 
