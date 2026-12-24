@@ -192,14 +192,18 @@ internal sealed class FileSyncService : IDisposable
     }
 
     /// <summary>
-    /// 定向拷入：把 <paramref name="source"/> 的已勾选文件写进 <paramref name="target"/>。
+    /// 定向拷入：把 <paramref name="source"/> 的文件写进 <paramref name="target"/>。
     ///
     /// 用的是"拉"的方向，专门解决两种情况：
     ///   1. 新角色首次登录只有系统默认值，需要从老角色初始化；
     ///   2. 目标角色正处在登录界面（客户端没占着文件），写进去下次登录直接生效。
     /// 目标角色必须是未登录状态，否则客户端内存里的旧配置会在下次保存时把我们写的内容覆盖。
+    ///
+    /// <paramref name="copyAll"/> 为 true 时不看勾选清单，把源目录里所有存档文件都拷过去。
+    /// 这是给"全新角色连界面布局、热键栏都是空的"准备的：那种情况下只拷勾选项，
+    /// 目标角色会保留系统默认的套装和物品栏，反而不成套。
     /// </summary>
-    public void PullFrom(CharacterFolder source, CharacterFolder target)
+    public void PullFrom(CharacterFolder source, CharacterFolder target, bool copyAll = false)
     {
         if (string.Equals(source.Name, target.Name, StringComparison.OrdinalIgnoreCase))
         {
@@ -207,7 +211,7 @@ internal sealed class FileSyncService : IDisposable
             return;
         }
 
-        _pullQueue.Enqueue(new PullRequest(source, target));
+        _pullQueue.Enqueue(new PullRequest(source, target, copyAll));
     }
 
     /// <summary>登录补同步：比对指纹，发现插件没看着期间变过的文件就广播一次。</summary>
@@ -473,7 +477,8 @@ internal sealed class FileSyncService : IDisposable
 
         foreach (var name in _folders.GetSyncableFileNames(source))
         {
-            if (!_config.IsSyncEnabled(name))
+            // 全部文件模式不看勾选清单：全新角色连界面布局、热键栏都是默认值，只拷勾选项会拼不成一套。
+            if (!request.CopyAll && !_config.IsSyncEnabled(name))
             {
                 continue;
             }
@@ -509,7 +514,9 @@ internal sealed class FileSyncService : IDisposable
             _registry.MarkEligible(target);
         }
 
-        LastSummary = $"定向拷入 {source.Name} → {target.Name}：写入 {written}，失败 {failed}";
+        LastSummary = request.CopyAll
+            ? $"定向拷入（全部文件）{source.Name} → {target.Name}：写入 {written}，失败 {failed}"
+            : $"定向拷入 {source.Name} → {target.Name}：写入 {written}，失败 {failed}";
         _log.Info(LastSummary);
     }
 
@@ -922,5 +929,5 @@ internal sealed class FileSyncService : IDisposable
         int DelayMilliseconds = 0,
         int QuietMilliseconds = 0);
 
-    private readonly record struct PullRequest(CharacterFolder Source, CharacterFolder Target);
+    private readonly record struct PullRequest(CharacterFolder Source, CharacterFolder Target, bool CopyAll);
 }

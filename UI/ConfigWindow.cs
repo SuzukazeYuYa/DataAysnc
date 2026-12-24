@@ -27,6 +27,9 @@ internal sealed class ConfigWindow : Window
     private int _pullSourceIndex = -1;
     private int _pullTargetIndex = -1;
 
+    /// <summary>定向拷入的范围：0 = 只拷勾选项；1 = 目录里所有存档文件（含默认排除的角色私有数据）。</summary>
+    private int _pullScopeIndex;
+
     // 弹性列宽只算一次就固定住，避免逐帧重算把用户拖出来的宽度顶回去。
     private float _filesDescWidth;
     private float _charsNoteWidth;
@@ -35,6 +38,9 @@ internal sealed class ConfigWindow : Window
 
     /// <summary>当前角色名字的强调色，顶部信息行与角色表里共用同一个色值。</summary>
     private static readonly Vector4 CurrentCharacterColor = new(0.42f, 0.72f, 1.00f, 1f);
+
+    /// <summary>定向拷入的范围选项，顺序必须与 _pullScopeIndex 的语义一致。</summary>
+    private static readonly string[] PullScopeLabels = ["仅同步项", "全部文件"];
 
     public ConfigWindow(
         Configuration config,
@@ -623,11 +629,12 @@ internal sealed class ConfigWindow : Window
         // 两个下拉等宽、按钮固定宽度，全部按行首绝对坐标排布，避免 SameLine 累积误差把宽度带歪。
         var spacing = ImGui.GetStyle().ItemSpacing.X;
         const float pullButtonWidth = 88f;
+        const float scopeComboWidth = 132f;
         var arrowWidth = ImGui.CalcTextSize("→").X;
         var controlHeight = ImGui.GetFrameHeight();
         var rowStart = ImGui.GetCursorPosX();
         var comboWidth = Math.Max(140f,
-            (ImGui.GetContentRegionAvail().X - arrowWidth - pullButtonWidth - spacing * 4f) / 2f);
+            (ImGui.GetContentRegionAvail().X - arrowWidth - spacing * 2f) / 2f);
 
         ImGui.SetNextItemWidth(comboWidth);
         ImGui.Combo("##pullSource", ref _pullSourceIndex, names, names.Length);
@@ -640,7 +647,8 @@ internal sealed class ConfigWindow : Window
         ImGui.SetNextItemWidth(comboWidth);
         ImGui.Combo("##pullTarget", ref _pullTargetIndex, names, names.Length);
 
-        ImGui.SameLine(rowStart + comboWidth * 2f + spacing * 3f + arrowWidth);
+        // 按钮单独一行：后面要跟范围下拉，挤在同一行会把两个角色下拉压得看不到名字。
+        var copyAll = _pullScopeIndex == 1;
         if (ImGui.Button("执行拷入", new Vector2(pullButtonWidth, controlHeight)))
         {
             var source = folders[_pullSourceIndex];
@@ -657,9 +665,20 @@ internal sealed class ConfigWindow : Window
             }
             else
             {
-                _sync.PullFrom(source, target);
-                _status = $"已提交：{source.Name} → {target.Name}";
+                _sync.PullFrom(source, target, copyAll);
+                _status = copyAll
+                    ? $"已提交（全部文件）：{source.Name} → {target.Name}"
+                    : $"已提交（仅同步项）：{source.Name} → {target.Name}";
             }
+        }
+
+        ImGui.SameLine(rowStart + pullButtonWidth + spacing);
+        ImGui.SetNextItemWidth(scopeComboWidth);
+        ImGui.Combo("##pullScope", ref _pullScopeIndex, PullScopeLabels, PullScopeLabels.Length);
+
+        if (copyAll)
+        {
+            ImGui.TextDisabled("全部文件会连套装、物品栏、界面存档等角色私有数据一起覆盖，只在初始化全新角色时使用。");
         }
 
         ImGui.TextDisabled("目标角色必须处于登录界面（未登录状态），否则客户端内存里的旧配置会在下次保存时覆盖写盘结果。");
