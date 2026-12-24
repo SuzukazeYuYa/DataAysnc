@@ -25,6 +25,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly SyncLog _log = new();
     private readonly FileSyncService _sync;
     private readonly SaveWatcher _watcher;
+    private readonly CharacterFolderCleanup _cleanup;
     private readonly WindowSystem _windows = new("FF14DataAysnc");
     private readonly ConfigWindow _window;
     private readonly ICommandManager _commands;
@@ -68,7 +69,8 @@ public sealed class Plugin : IDalamudPlugin
         _sync.Start();
 
         _watcher = new SaveWatcher(_sync, _log);
-        _window = new ConfigWindow(_config, _folders, _locator, _registry, _sync, _log, _names);
+        _cleanup = new CharacterFolderCleanup(_config, _folders, _state, _log, log);
+        _window = new ConfigWindow(_config, _folders, _locator, _registry, _sync, _log, _names, _cleanup);
         _windows.AddWindow(_window);
 
         _pluginInterface.UiBuilder.Draw += _windows.Draw;

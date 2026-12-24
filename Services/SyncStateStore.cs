@@ -73,6 +73,23 @@ internal sealed class SyncStateStore
         }
     }
 
+    /// <summary>
+    /// 忘掉某个角色的全部指纹（角色文件夹被删除时调用），免得 state.json 里留下指向
+    /// 不存在目录的孤儿键。不会立即落盘，和 Set 一样由 Flush 统一处理。
+    /// </summary>
+    public void Forget(string characterName)
+    {
+        lock (_gate)
+        {
+            EnsureLoadedCore();
+
+            if (_data.Remove(characterName))
+            {
+                _dirty = true;
+            }
+        }
+    }
+
     /// <summary>把有改动的状态写回磁盘。</summary>
     public void Flush()
     {

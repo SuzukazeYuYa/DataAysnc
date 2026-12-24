@@ -19,6 +19,7 @@ internal sealed class ConfigWindow : Window
     private readonly FileSyncService _sync;
     private readonly SyncLog _log;
     private readonly CharacterNameService _names;
+    private readonly CharacterFolderCleanup _cleanup;
 
     private List<SyncFileInfo> _files = [];
     private string _pathBuffer = string.Empty;
@@ -26,6 +27,12 @@ internal sealed class ConfigWindow : Window
     private bool _autoScroll = true;
     private int _pullSourceIndex = -1;
     private int _pullTargetIndex = -1;
+
+    /// <summary>等待二次确认删除的角色目录；为 null 表示没有待确认的删除。</summary>
+    private CharacterFolder? _pendingDeleteFolder;
+
+    /// <summary>删除确认弹窗的固定 ID。必须放在角色表之外，否则会被行级 PushID 影响。</summary>
+    private const string DeletePopupId = "确认删除角色文件夹";
 
     /// <summary>定向拷入的范围：0 = 只拷勾选项；1 = 目录里所有存档文件（含默认排除的角色私有数据）。</summary>
     private int _pullScopeIndex;
@@ -49,7 +56,8 @@ internal sealed class ConfigWindow : Window
         CharacterRegistry registry,
         FileSyncService sync,
         SyncLog log,
-        CharacterNameService names)
+        CharacterNameService names,
+        CharacterFolderCleanup cleanup)
         : base("角色配置同步###FF14DataAysncMainWindow")
     {
         _config = config;
@@ -59,6 +67,7 @@ internal sealed class ConfigWindow : Window
         _sync = sync;
         _log = log;
         _names = names;
+        _cleanup = cleanup;
 
         Size = new Vector2(880, 780);
         SizeCondition = ImGuiCond.FirstUseEver;
@@ -493,18 +502,20 @@ internal sealed class ConfigWindow : Window
         const float nameWidth = 112f;
         const float dirWidth = 196f;
         const float toggleWidth = 76f;
-        const float charsFixed = nameWidth + dirWidth + toggleWidth * 2f;
+        const float actionWidth = 60f;
+        const float charsFixed = nameWidth + dirWidth + toggleWidth * 2f + actionWidth;
 
-        var noteWidth = Cached(ref _charsNoteWidth, charsFixed, columnCount: 5, hasVerticalScrollbar: true);
+        var noteWidth = Cached(ref _charsNoteWidth, charsFixed, columnCount: 6, hasVerticalScrollbar: true);
         var charsHeight = Math.Max(160f, ImGui.GetContentRegionAvail().Y - 132f);
 
-        if (ImGui.BeginTable("##chars", 5, flags, new Vector2(0, charsHeight)))
+        if (ImGui.BeginTable("##chars", 6, flags, new Vector2(0, charsHeight)))
         {
             ImGui.TableSetupColumn("角色", ImGuiTableColumnFlags.WidthFixed, nameWidth);
             ImGui.TableSetupColumn("存档目录", ImGuiTableColumnFlags.WidthFixed, dirWidth);
             ImGui.TableSetupColumn("##source", ImGuiTableColumnFlags.WidthFixed, toggleWidth);
             ImGui.TableSetupColumn("##target", ImGuiTableColumnFlags.WidthFixed, toggleWidth);
             ImGui.TableSetupColumn("说明", ImGuiTableColumnFlags.WidthFixed, noteWidth);
+            ImGui.TableSetupColumn("操作", ImGuiTableColumnFlags.WidthFixed, actionWidth);
 
             // 表头手绘：两个勾选列的标题与下面的勾选框一样在格内居中。
             ImGui.TableNextRow(ImGuiTableRowFlags.Headers);
@@ -518,6 +529,8 @@ internal sealed class ConfigWindow : Window
             DrawAlignedHeader("接收同步", 0.5f);
             ImGui.TableSetColumnIndex(4);
             ImGui.TableHeader("说明");
+            ImGui.TableSetColumnIndex(5);
+            DrawAlignedHeader("操作", 0.5f);
 
             foreach (var folder in folders)
             {
@@ -600,11 +613,36 @@ internal sealed class ConfigWindow : Window
                     ImGui.TextDisabled("正常");
                 }
 
+                // 删除只对"确认过身份"的目录开放：没拿到角色名的目录不知道是谁的，不能删。
+                // 正在登录中的目录也不给删，客户端还占着里面的文件。
+                ImGui.TableNextColumn();
+                const float deleteButtonWidth = 48f;
+                if (string.IsNullOrWhiteSpace(displayName))
+                {
+                    CenterItem(ImGui.CalcTextSize("—").X);
+                    ImGui.TextDisabled("—");
+                }
+                else if (isCurrent)
+                {
+                    CenterItem(ImGui.CalcTextSize("登录中").X);
+                    ImGui.TextDisabled("登录中");
+                }
+                else
+                {
+                    CenterItem(deleteButtonWidth);
+                    if (ImGui.Button("删除", new Vector2(deleteButtonWidth, ImGui.GetFrameHeight())))
+                    {
+                        _pendingDeleteFolder = folder;
+                    }
+                }
+
                 ImGui.PopID();
             }
 
             ImGui.EndTable();
         }
+
+        DrawDeleteConfirmPopup();
 
         ImGui.Spacing();
         ImGui.TextUnformatted("定向拷入（把来源角色的配置写进目标角色）");
@@ -683,6 +721,74 @@ internal sealed class ConfigWindow : Window
 
         ImGui.TextDisabled("目标角色必须处于登录界面（未登录状态），否则客户端内存里的旧配置会在下次保存时覆盖写盘结果。");
         ImGui.TextDisabled($"当前共有 {folders.Count} 个角色目录，其中 {eligibleCount} 个具备来源资格。");
+    }
+
+    /// <summary>
+    /// 删除角色文件夹的二次确认。删存档是不可逆动作（虽然进的是回收站），
+    /// 所以必须显式点「删除」才执行，弹窗里把角色名和目录名都摆出来，避免删错行。
+    /// </summary>
+    private void DrawDeleteConfirmPopup()
+    {
+        if (_pendingDeleteFolder is null)
+        {
+            return;
+        }
+
+        // 弹窗 ID 在这里（角色表之外）打开，不会被行级 PushID 影响，全窗口只有一个。
+        if (!ImGui.IsPopupOpen(DeletePopupId))
+        {
+            ImGui.OpenPopup(DeletePopupId);
+        }
+
+        var center = ImGui.GetMainViewport().GetCenter();
+        ImGui.SetNextWindowPos(center, ImGuiCond.Appearing, new Vector2(0.5f, 0.5f));
+
+        var open = true;
+        if (!ImGui.BeginPopupModal(DeletePopupId, ref open, ImGuiWindowFlags.AlwaysAutoResize))
+        {
+            if (!open)
+            {
+                _pendingDeleteFolder = null;
+            }
+
+            return;
+        }
+
+        var folder = _pendingDeleteFolder;
+        var characterName = _names.GetName(folder.Name) ?? folder.Name;
+
+        ImGui.TextUnformatted($"确定删除角色「{characterName}」的整个存档文件夹？");
+        ImGui.Spacing();
+        ImGui.TextDisabled(folder.Name);
+        ImGui.TextDisabled("界面布局、键位、套装、物品栏等该角色的全部存档都会一起删除。");
+        ImGui.TextDisabled("文件夹会移到回收站，误删可以从回收站还原。");
+        ImGui.Spacing();
+
+        const float buttonWidth = 96f;
+        var buttonHeight = ImGui.GetFrameHeight();
+
+        ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.62f, 0.22f, 0.20f, 1f));
+        ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(0.74f, 0.28f, 0.25f, 1f));
+        ImGui.PushStyleColor(ImGuiCol.ButtonActive, new Vector4(0.52f, 0.18f, 0.17f, 1f));
+
+        if (ImGui.Button("删除", new Vector2(buttonWidth, buttonHeight)))
+        {
+            _cleanup.TryDelete(folder, _names.GetName(folder.Name), out var message);
+            _status = message;
+            _pendingDeleteFolder = null;
+            ImGui.CloseCurrentPopup();
+        }
+
+        ImGui.PopStyleColor(3);
+
+        ImGui.SameLine();
+        if (ImGui.Button("取消", new Vector2(buttonWidth, buttonHeight)))
+        {
+            _pendingDeleteFolder = null;
+            ImGui.CloseCurrentPopup();
+        }
+
+        ImGui.EndPopup();
     }
 
     /// <summary>下拉框里显示的文本：有名字就显示「名字·目录尾号」，否则退回目录名。</summary>
@@ -904,6 +1010,17 @@ internal sealed class ConfigWindow : Window
         if (available > box)
         {
             ImGui.SetCursorPosX(ImGui.GetCursorPosX() + (available - box) * 0.5f);
+        }
+    }
+
+    /// <summary>把已知宽度的控件在当前格内水平居中（列宽由用户拖动改变，不能写死偏移）。</summary>
+    private static void CenterItem(float width)
+    {
+        var available = ImGui.GetContentRegionAvail().X;
+
+        if (available > width)
+        {
+            ImGui.SetCursorPosX(ImGui.GetCursorPosX() + (available - width) * 0.5f);
         }
     }
 
