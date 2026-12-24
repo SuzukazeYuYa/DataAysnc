@@ -11,7 +11,7 @@ namespace FF14DataAysnc;
 
 public sealed class Plugin : IDalamudPlugin
 {
-    private const string PrimaryCommand = "/ff14datasync";
+    private const string PrimaryCommand = "/ds";
 
     /// <summary>登出后继续监听一段时间，因为客户端回登录界面时才真正开始写存档。</summary>
     private static readonly TimeSpan LogoutWatchGrace = TimeSpan.FromSeconds(30);
@@ -81,7 +81,7 @@ public sealed class Plugin : IDalamudPlugin
 
         _commands.AddHandler(PrimaryCommand, new CommandInfo(OnCommand)
         {
-            HelpMessage = "打开角色配置同步窗口；/ff14datasync sync 立即同步全部",
+            HelpMessage = "打开角色配置同步窗口；/ds sync 立即同步全部",
         });
 
         if (_folders.BaseDirectory is null)

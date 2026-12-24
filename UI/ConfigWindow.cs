@@ -267,7 +267,7 @@ internal sealed class ConfigWindow : Window
         DrawModeOption(
             SyncTriggerMode.Manual,
             "手动同步",
-            "只有点「立即同步全部」或执行 /ff14datasync sync 时才同步，平时完全不碰文件。");
+            "只有点「立即同步全部」或执行 /ds sync 时才同步，平时完全不碰文件。");
 
         DrawModeOption(
             SyncTriggerMode.LiveWatch,
