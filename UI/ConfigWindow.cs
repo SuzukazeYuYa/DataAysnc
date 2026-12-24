@@ -659,7 +659,7 @@ internal sealed class ConfigWindow : Window
         ImGui.Spacing();
         ImGui.TextUnformatted("定向拷入（把来源角色的配置写进目标角色）");
         ImGui.TextColored(new Vector4(0.95f, 0.76f, 0.30f, 1f),
-            "请在角色选择界面操作；刚创建的角色要先登录进游戏一次，等插件记下角色身份后才能拷入。");
+            "目标角色正在登录中时，要先退出到角色选择界面；刚创建的角色要先登录进游戏一次，插件才能记下它的名字。");
 
         var names = folders.Select(LabelFor).ToArray();
         if (names.Length < 2)
@@ -733,7 +733,7 @@ internal sealed class ConfigWindow : Window
             ImGui.TextDisabled("全部文件会连套装、物品栏、界面存档等角色私有数据一起覆盖，只在初始化全新角色时使用。");
         }
 
-        ImGui.TextDisabled("登录中的角色，客户端下次存盘会用内存里的旧配置覆盖拷入结果。");
+        ImGui.TextDisabled("目标是登录中的角色时，客户端下次存盘会用内存里的旧配置覆盖拷入结果。");
         ImGui.TextDisabled($"当前共有 {folders.Count} 个角色目录，其中 {eligibleCount} 个具备来源资格。");
     }
 
