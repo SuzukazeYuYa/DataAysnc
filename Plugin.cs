@@ -119,6 +119,12 @@ public sealed class Plugin : IDalamudPlugin
     /// </summary>
     private void RunShutdownSync()
     {
+        // 卸载流程究竟有没有被调用，是"直接退出游戏无效"的第一待判定项，
+        // 所以这条记录放在所有条件判断之前，任何分支都会先留痕。
+        ShutdownTrace.Write(
+            _folders.BaseDirectory,
+            $"进入卸载流程：角色={(_lastFolder ?? _folders.Current)?.Name ?? "未知"}，登录中={_clientState.IsLoggedIn}");
+
         try
         {
             var folder = _lastFolder ?? _folders.Current;
@@ -200,6 +206,13 @@ public sealed class Plugin : IDalamudPlugin
     private void OnLogout(int type, int code)
     {
         var folder = _lastFolder ?? _folders.Current;
+
+        // 这条记录是整个时序判定的基准点：它相对客户端写存档的时刻是早还是晚，
+        // 决定了登出同步能不能读到客户端这一轮的最终内容。
+        ShutdownTrace.Write(
+            _folders.BaseDirectory,
+            $"登出事件 type={type} code={code}，模式={DescribeMode(_config.Mode)}，" +
+            $"角色={folder?.Name ?? "未知"}，登录中={_clientState.IsLoggedIn}");
 
         if (_config.Mode == SyncTriggerMode.LiveWatch)
         {

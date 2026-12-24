@@ -31,6 +31,21 @@ internal sealed class FileSyncService : IDisposable
     private const int StabilityQuietMilliseconds = 2000;
     private const int StabilityTimeoutSeconds = 25;
 
+    /// <summary>
+    /// 登出后先静置这么久再抢写。实测客户端在登出事件之后 10 毫秒内就把整轮存档写完了
+    /// （14:13:30.038 收到登出、.045~.051 七个文件全部落盘），150 毫秒足够让文件句柄释放。
+    /// </summary>
+    private const int LogoutSettleDelayMilliseconds = 150;
+
+    /// <summary>登出补同步的静默窗口。比常规的 2 秒短得多，因为退出流程只留给我们约两秒。</summary>
+    private const int LogoutQuietMilliseconds = 400;
+
+    /// <summary>登出补同步的最长等待。超过就按当前内容同步，不能把时间浪费在等一个即将结束的进程上。</summary>
+    private const int LogoutStabilityTimeoutSeconds = 6;
+
+    private const string LogoutReason = "登出同步";
+    private const string LogoutFollowUpReason = "登出补同步";
+
     private readonly Configuration _config;
     private readonly CharacterFolderService _folders;
     private readonly CharacterRegistry _registry;
@@ -52,6 +67,13 @@ internal sealed class FileSyncService : IDisposable
     private CancellationTokenSource? _cts;
     private Task? _worker;
     private string? _lastRefusedCharacter;
+
+    /// <summary>
+    /// 关闭阶段的停止信号。后台线程里的等待循环全都是 Thread.Sleep，
+    /// 不响应 CancellationToken，必须靠这个标志让它们立刻退出，
+    /// 否则 Dispose 会卡在 _worker.Wait 上和"游戏退出"抢时间。
+    /// </summary>
+    private volatile bool _stopping;
 
     public FileSyncService(
         Configuration config,
@@ -81,16 +103,19 @@ internal sealed class FileSyncService : IDisposable
             return;
         }
 
+        _stopping = false;
         _cts = new CancellationTokenSource();
         _worker = Task.Run(() => RunAsync(_cts.Token));
     }
 
     public void Stop()
     {
+        _stopping = true;
         _cts?.Cancel();
         try
         {
-            _worker?.Wait(TimeSpan.FromSeconds(5));
+            // 卸载阶段不能让游戏等太久：写入本身是原子的，进程在这里被掐断也不会留下半截文件。
+            _worker?.Wait(TimeSpan.FromMilliseconds(1500));
         }
         catch (AggregateException)
         {
@@ -130,8 +155,12 @@ internal sealed class FileSyncService : IDisposable
         _requests.Enqueue(new SyncRequest(source, fileName, "手动同步", WaitForStable: false));
 
     /// <summary>
-    /// 登出同步：客户端退出角色时才开始写存档，而且可能连续写十几个文件，
-    /// 所以要等目录稳定下来（没有 .new.* 中间文件、时间戳不再变化）再动手。
+    /// 登出同步：客户端退出角色时才开始写存档，而且会在十几毫秒内连写七八个文件。
+    ///
+    /// 这里刻意拆成两段，原因是退出流程的寿命极短（实测从登出事件到进程消失只有约两秒）：
+    ///   ① 150 毫秒后立刻同步一次——不等稳定，抢在进程结束之前把内容写出去；
+    ///   ② 再补一次带短稳定窗口的同步——用来纠正第①次可能读到的中间态。
+    /// 两段都只对指纹有差异的文件动手，第二次大概率全部跳过，代价是几十毫秒的哈希。
     /// </summary>
     public void QueueLogoutSync(CharacterFolder source)
     {
@@ -147,7 +176,19 @@ internal sealed class FileSyncService : IDisposable
             return;
         }
 
-        _requests.Enqueue(new SyncRequest(source, null, "登出同步", WaitForStable: true));
+        _requests.Enqueue(new SyncRequest(
+            source,
+            null,
+            LogoutReason,
+            WaitForStable: false,
+            DelayMilliseconds: LogoutSettleDelayMilliseconds));
+
+        _requests.Enqueue(new SyncRequest(
+            source,
+            null,
+            LogoutFollowUpReason,
+            WaitForStable: true,
+            QuietMilliseconds: LogoutQuietMilliseconds));
     }
 
     /// <summary>
@@ -257,9 +298,31 @@ internal sealed class FileSyncService : IDisposable
 
     private void Execute(SyncRequest request)
     {
+        // 登出同步是唯一有可能撞上进程结束的路径，进出各留一条记录，
+        // 才能区分"压根没排上队"和"排上队但被掐断"。
+        // 登出相关请求是唯一有可能撞上进程结束的路径，进出各留一条记录，
+        // 才能区分"压根没排上队"和"排上队但被掐断"。
+        var traced = request.Reason.StartsWith("登出", StringComparison.Ordinal);
+        var watch = traced ? System.Diagnostics.Stopwatch.StartNew() : null;
+        if (traced)
+        {
+            Trace($"{request.Reason}开始：{request.Source.Name}");
+        }
+
+        if (request.DelayMilliseconds > 0)
+        {
+            // 等客户端把这一轮存档的句柄放掉，再按内容去比对。
+            SleepInterruptible(request.DelayMilliseconds);
+        }
+
         if (request.WaitForStable)
         {
-            WaitForStable(request.Source);
+            var quiet = request.QuietMilliseconds > 0 ? request.QuietMilliseconds : StabilityQuietMilliseconds;
+            WaitForStable(request.Source, quiet, traced ? LogoutStabilityTimeoutSeconds : StabilityTimeoutSeconds);
+            if (traced)
+            {
+                Trace($"{request.Reason}等待目录稳定结束，耗时 {watch!.ElapsedMilliseconds}ms");
+            }
         }
 
         if (!Directory.Exists(request.Source.Directory))
@@ -271,6 +334,11 @@ internal sealed class FileSyncService : IDisposable
         if (request.FileName is { } fileName)
         {
             BroadcastFile(request.Source, fileName, request.Reason);
+            if (traced)
+            {
+                Trace($"{request.Reason}完成：{request.Source.Name} / {fileName}，总耗时 {watch!.ElapsedMilliseconds}ms");
+            }
+
             return;
         }
 
@@ -289,6 +357,11 @@ internal sealed class FileSyncService : IDisposable
         if (count == 0)
         {
             _log.Info($"{request.Reason}：没有已勾选的文件");
+        }
+
+        if (traced)
+        {
+            Trace($"{request.Reason}完成：{request.Source.Name}，处理 {count} 个文件，总耗时 {watch!.ElapsedMilliseconds}ms");
         }
     }
 
@@ -454,40 +527,48 @@ internal sealed class FileSyncService : IDisposable
     {
         if (!_config.SyncOnShutdown)
         {
-            return "未启用退出同步";
+            return Trace("未启用退出同步");
         }
 
         if (!_config.RulesReviewed)
         {
-            return "清单未确认，跳过";
+            return Trace("同步清单未确认，跳过");
         }
 
         if (!_registry.IsEligibleSource(source))
         {
-            return $"{source.Name} 无来源资格，跳过";
+            return Trace($"{source.Name} 无来源资格，跳过");
         }
 
         if (!Directory.Exists(source.Directory))
         {
-            return "目录不存在，跳过";
+            return Trace($"目录不存在：{source.Directory}");
         }
 
         if (BuildSignature(source).PendingWrite)
         {
             _log.Warn("退出时客户端仍在写存档，本次不写入，交给下次登录补同步");
-            return "客户端正在写存档，跳过";
+            return Trace($"{source.Name} 目录里还有 .new.* 残留，判定客户端仍在写盘，跳过");
         }
 
         var budget = Math.Max(100, _config.ShutdownBudgetMilliseconds);
         var watch = System.Diagnostics.Stopwatch.StartNew();
         int written = 0, skipped = 0, failed = 0;
         var aborted = false;
+        var details = new List<string>();
+        var targetCount = 0;
 
         lock (_syncGate)
         {
             var targets = _folders.ResolveTargets(source);
+            targetCount = targets.Count;
 
-            foreach (var name in _folders.GetSyncableFileNames(source))
+            // 小文件优先：预算万一不够，至少把体积小、结构关键的配置先写完。
+            var names = _folders.GetSyncableFileNames(source)
+                .OrderBy(name => SafeFileSize(Path.Combine(source.Directory, name)))
+                .ToList();
+
+            foreach (var name in names)
             {
                 if (!_config.IsSyncEnabled(name))
                 {
@@ -497,6 +578,7 @@ internal sealed class FileSyncService : IDisposable
                 if (watch.ElapsedMilliseconds > budget)
                 {
                     aborted = true;
+                    details.Add($"{name}: 超出预算未处理");
                     break;
                 }
 
@@ -504,8 +586,11 @@ internal sealed class FileSyncService : IDisposable
                 var fingerprint = FileFingerprint.Create(sourcePath);
                 if (!fingerprint.IsValid)
                 {
+                    details.Add($"{name}: 源文件读不出指纹，跳过");
                     continue;
                 }
+
+                int fileWritten = 0, fileSkipped = 0, fileFailed = 0;
 
                 foreach (var target in targets)
                 {
@@ -518,6 +603,7 @@ internal sealed class FileSyncService : IDisposable
                     if (FileFingerprint.Create(Path.Combine(target.Directory, name)) == fingerprint)
                     {
                         skipped++;
+                        fileSkipped++;
                         continue;
                     }
 
@@ -526,16 +612,21 @@ internal sealed class FileSyncService : IDisposable
                         WriteAtomic(sourcePath, Path.Combine(target.Directory, name), target, name);
                         _state.Set(target.Name, name, fingerprint);
                         written++;
+                        fileWritten++;
                     }
                     catch (IOException)
                     {
                         failed++;
+                        fileFailed++;
                     }
                     catch (UnauthorizedAccessException)
                     {
                         failed++;
+                        fileFailed++;
                     }
                 }
+
+                details.Add($"{name}: 写 {fileWritten}、跳 {fileSkipped}、失败 {fileFailed}");
 
                 if (aborted)
                 {
@@ -555,7 +646,33 @@ internal sealed class FileSyncService : IDisposable
             _log.Info(summary);
         }
 
-        return summary;
+        return Trace($"{source.Name} 共 {targetCount} 个目标 → {summary}；" + string.Join("；", details));
+    }
+
+    /// <summary>
+    /// 退出阶段的界面日志与卫月日志都可能来不及落盘，这里单独追加一份明细到存档目录，
+    /// 事后可以据此判断「客户端写完没有」「插件写了哪些文件」「是不是被预算截断」。
+    /// </summary>
+    private string Trace(string message)
+    {
+        ShutdownTrace.Write(_folders.BaseDirectory, message);
+        return message;
+    }
+
+    private static long SafeFileSize(string path)
+    {
+        try
+        {
+            return new FileInfo(path).Length;
+        }
+        catch (IOException)
+        {
+            return long.MaxValue;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return long.MaxValue;
+        }
     }
 
     /// <summary>供退出流程记录一条诊断信息：目标目录里的存档最后一次保存距今多久。</summary>
@@ -711,13 +828,13 @@ internal sealed class FileSyncService : IDisposable
     /// 等目录稳定：只要还存在 .new.* 中间文件，或时间戳还在变，就继续等。
     /// 用于登出这种"客户端正在批量写盘"的场景。
     /// </summary>
-    private void WaitForStable(CharacterFolder folder)
+    private void WaitForStable(CharacterFolder folder, int quietMilliseconds, int timeoutSeconds)
     {
-        var deadline = DateTime.UtcNow.AddSeconds(StabilityTimeoutSeconds);
+        var deadline = DateTime.UtcNow.AddSeconds(timeoutSeconds);
         var lastSignature = string.Empty;
         var quietSince = DateTime.UtcNow;
 
-        while (DateTime.UtcNow < deadline)
+        while (!_stopping && DateTime.UtcNow < deadline)
         {
             var (signature, pendingWrite) = BuildSignature(folder);
 
@@ -731,15 +848,30 @@ internal sealed class FileSyncService : IDisposable
                 lastSignature = signature;
                 quietSince = DateTime.UtcNow;
             }
-            else if ((DateTime.UtcNow - quietSince).TotalMilliseconds >= StabilityQuietMilliseconds)
+            else if ((DateTime.UtcNow - quietSince).TotalMilliseconds >= quietMilliseconds)
             {
                 return;
             }
 
-            Thread.Sleep(250);
+            SleepInterruptible(100);
         }
 
-        _log.Warn($"{folder.Name} 在 {StabilityTimeoutSeconds} 秒内没有稳定，仍按当前内容同步");
+        if (!_stopping)
+        {
+            _log.Warn($"{folder.Name} 在 {timeoutSeconds} 秒内没有稳定，仍按当前内容同步");
+        }
+    }
+
+    /// <summary>分片睡眠，关闭信号一到就立刻返回。</summary>
+    private void SleepInterruptible(int milliseconds)
+    {
+        var remaining = milliseconds;
+        while (!_stopping && remaining > 0)
+        {
+            var slice = Math.Min(50, remaining);
+            Thread.Sleep(slice);
+            remaining -= slice;
+        }
     }
 
     private static (string Signature, bool PendingWrite) BuildSignature(CharacterFolder folder)
@@ -786,7 +918,9 @@ internal sealed class FileSyncService : IDisposable
         CharacterFolder Source,
         string? FileName,
         string Reason,
-        bool WaitForStable);
+        bool WaitForStable,
+        int DelayMilliseconds = 0,
+        int QuietMilliseconds = 0);
 
     private readonly record struct PullRequest(CharacterFolder Source, CharacterFolder Target);
 }
