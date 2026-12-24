@@ -9,9 +9,10 @@ namespace FF14DataAysnc.Services;
 /// <summary>
 /// 删除角色存档文件夹。这是全插件唯一会删掉用户数据的地方，所以约束写得比功能多：
 ///   · 只允许删存档根目录的直接子目录，且目录名必须是 FFXIV_CHR 开头；
-///   · 必须已经拿到角色名（说明这套存档确实登录过），来历不明的目录一律拒绝；
 ///   · 当前登录中的角色目录不允许删，客户端还占着里面的文件；
 ///   · 走回收站而不是直接删，误操作还能从回收站捞回来。
+/// 没有角色名的目录也允许删——那正是最该被清理的残留目录，但界面的确认弹窗必须
+/// 把"不知道这是谁"写明，不能靠按钮默默放行。
 /// 删完顺手把插件配置里关于这个角色的痕迹（角色名、来源资格、排除标记）一并清掉，
 /// 否则下次扫描会留下一堆指向不存在目录的孤儿键。
 /// </summary>
@@ -47,14 +48,11 @@ internal sealed class CharacterFolderCleanup
     /// 删除一个角色存档文件夹。返回是否真的删掉了，<paramref name="message"/> 是给界面看的回执。
     /// </summary>
     /// <param name="folder">要删的目录。</param>
-    /// <param name="characterName">插件记录到的角色名；为空表示这套存档没被识别过，不允许删。</param>
+    /// <param name="characterName">插件记录到的角色名；为空表示这套存档没被识别过，只影响回执文案，不阻止删除。</param>
     public bool TryDelete(CharacterFolder folder, string? characterName, out string message)
     {
-        if (string.IsNullOrWhiteSpace(characterName))
-        {
-            message = $"{folder.Name} 还没拿到角色名，不确认它是谁的存档，已拒绝删除";
-            return false;
-        }
+        var identified = !string.IsNullOrWhiteSpace(characterName);
+        var display = identified ? $"「{characterName}」" : "（未记录角色名）";
 
         var baseDirectory = _folders.BaseDirectory;
         if (string.IsNullOrEmpty(baseDirectory))
@@ -123,7 +121,7 @@ internal sealed class CharacterFolderCleanup
 
         ForgetCharacter(folder.Name);
 
-        message = $"已删除角色「{characterName}」的存档文件夹 {folder.Name}（可在回收站还原）";
+        message = $"已删除 {display} 的存档文件夹 {folder.Name}（可在回收站还原）";
         _log.Info(message);
         _pluginLog.Information($"[FF14DataAysnc] {message}");
 

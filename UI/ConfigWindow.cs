@@ -610,7 +610,11 @@ internal sealed class ConfigWindow : Window
                 }
 
                 ImGui.TableNextColumn();
-                if (!eligible)
+                if (string.IsNullOrWhiteSpace(displayName))
+                {
+                    ImGui.TextColored(new Vector4(0.92f, 0.78f, 0.35f, 1f), "未记录角色名");
+                }
+                else if (!eligible)
                 {
                     ImGui.TextColored(new Vector4(0.92f, 0.78f, 0.35f, 1f), "需用下方拷入初始化");
                 }
@@ -623,16 +627,12 @@ internal sealed class ConfigWindow : Window
                     ImGui.TextDisabled("双向同步");
                 }
 
-                // 删除只对"确认过身份"的目录开放：没拿到角色名的目录不知道是谁的，不能删。
-                // 正在登录中的目录也不给删，客户端还占着里面的文件。
+                // 只要能定位到目录就允许删：没有角色名的目录往往正是要清理的残留，
+                // 但"不知道是谁的"这件事必须写进确认弹窗，不能只靠按钮默默放行。
+                // 正在登录中的目录不给删，客户端还占着里面的文件。
                 ImGui.TableNextColumn();
                 const float deleteButtonWidth = 48f;
-                if (string.IsNullOrWhiteSpace(displayName))
-                {
-                    CenterItem(ImGui.CalcTextSize("—").X);
-                    ImGui.TextDisabled("—");
-                }
-                else if (isCurrent)
+                if (isCurrent)
                 {
                     CenterItem(ImGui.CalcTextSize("登录中").X);
                     ImGui.TextDisabled("登录中");
@@ -767,11 +767,22 @@ internal sealed class ConfigWindow : Window
         }
 
         var folder = _pendingDeleteFolder;
-        var characterName = _names.GetName(folder.Name) ?? folder.Name;
+        var characterName = _names.GetName(folder.Name);
+        var identified = !string.IsNullOrWhiteSpace(characterName);
 
-        ImGui.TextUnformatted($"确定删除角色「{characterName}」的整个存档文件夹？");
+        ImGui.TextUnformatted(identified
+            ? $"确定删除角色「{characterName}」的整个存档文件夹？"
+            : "确定删除这个存档文件夹？");
         ImGui.Spacing();
         ImGui.TextDisabled(folder.Name);
+
+        if (!identified)
+        {
+            // 没有角色名意味着插件没法替用户判断"这是谁的存档"，这件事必须在确认框里说清楚。
+            ImGui.TextColored(new Vector4(0.95f, 0.76f, 0.30f, 1f),
+                "这个目录没有角色名记录，可能是残留目录，也可能是从未被插件识别过的存档。");
+        }
+
         ImGui.TextDisabled("该目录下的全部存档（界面布局、键位、套装、物品栏等）都会一起删除。");
         ImGui.TextDisabled("文件夹会移到回收站，误删可以从回收站还原。");
         ImGui.Spacing();
