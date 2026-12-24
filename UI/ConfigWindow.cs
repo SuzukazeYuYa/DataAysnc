@@ -610,13 +610,15 @@ internal sealed class ConfigWindow : Window
                 }
 
                 ImGui.TableNextColumn();
-                if (string.IsNullOrWhiteSpace(displayName))
-                {
-                    ImGui.TextColored(new Vector4(0.92f, 0.78f, 0.35f, 1f), "未记录角色名");
-                }
-                else if (!eligible)
+                // 「不具备来源资格」比「没记录到角色名」更该被先说：它直接决定这个角色要不要初始化，
+                // 而名字多半只是因为插件还没见过它，属于同一种状态的下游表现。
+                if (!eligible)
                 {
                     ImGui.TextColored(new Vector4(0.92f, 0.78f, 0.35f, 1f), "需用下方拷入初始化");
+                }
+                else if (string.IsNullOrWhiteSpace(displayName))
+                {
+                    ImGui.TextDisabled("未记录角色名");
                 }
                 else if (!receives)
                 {
