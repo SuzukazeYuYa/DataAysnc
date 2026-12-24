@@ -9,7 +9,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>DataAysnc</AssemblyName>
     <RootNamespace>DataAysnc</RootNamespace>
-    <Version>1.9.0.0</Version>
+    <Version>1.9.0.1</Version>
     <Copyright>DataAysnc</Copyright>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
