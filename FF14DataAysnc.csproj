@@ -25,6 +25,8 @@
 
   <ItemGroup>
     <None Include="FF14DataAysnc.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- 清单里的 IconUrl 用相对路径，卫月会到插件目录下找同名文件，所以图标必须跟着产物一起走。 -->
+    <None Include="Images\icon.png" Link="images\icon.png" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
