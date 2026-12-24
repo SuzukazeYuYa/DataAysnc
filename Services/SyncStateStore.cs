@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using Dalamud.Plugin.Services;
-using FF14DataAysnc.Model;
+using DataAysnc.Model;
 
-namespace FF14DataAysnc.Services;
+namespace DataAysnc.Services;
 
 /// <summary>
 /// 记录每个角色各文件最后一次已知的指纹，存放于 _FfxivDataSync\state.json。
@@ -122,11 +122,11 @@ internal sealed class SyncStateStore
             }
             catch (IOException ex)
             {
-                _log.Warning(ex, "[FF14DataAysnc] 状态文件写入失败");
+                _log.Warning(ex, "[DataAysnc] 状态文件写入失败");
             }
             catch (UnauthorizedAccessException ex)
             {
-                _log.Warning(ex, "[FF14DataAysnc] 状态文件写入失败");
+                _log.Warning(ex, "[DataAysnc] 状态文件写入失败");
             }
         }
     }
@@ -165,11 +165,11 @@ internal sealed class SyncStateStore
         }
         catch (JsonException ex)
         {
-            _log.Warning(ex, "[FF14DataAysnc] 状态文件解析失败，按空状态处理");
+            _log.Warning(ex, "[DataAysnc] 状态文件解析失败，按空状态处理");
         }
         catch (IOException ex)
         {
-            _log.Warning(ex, "[FF14DataAysnc] 状态文件读取失败，按空状态处理");
+            _log.Warning(ex, "[DataAysnc] 状态文件读取失败，按空状态处理");
         }
     }
 }

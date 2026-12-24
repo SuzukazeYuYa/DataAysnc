@@ -8,9 +8,9 @@ using System.Threading;
 using System.Threading.Channels;
 using System.Threading.Tasks;
 using Dalamud.Plugin.Services;
-using FF14DataAysnc.Model;
+using DataAysnc.Model;
 
-namespace FF14DataAysnc.Services;
+namespace DataAysnc.Services;
 
 /// <summary>
 /// 同步核心：把某个角色目录里文件的内容写进其他所有角色目录。
@@ -764,13 +764,13 @@ internal sealed class FileSyncService : IDisposable
                 catch (IOException ex)
                 {
                     failed++;
-                    _pluginLog.Warning(ex, $"[FF14DataAysnc] 写入失败 {target.Name}\\{fileName}");
+                    _pluginLog.Warning(ex, $"[DataAysnc] 写入失败 {target.Name}\\{fileName}");
                     _log.Warn($"{target.Name} 写入失败：{ex.Message}");
                 }
                 catch (UnauthorizedAccessException ex)
                 {
                     failed++;
-                    _pluginLog.Warning(ex, $"[FF14DataAysnc] 无权限写入 {target.Name}\\{fileName}");
+                    _pluginLog.Warning(ex, $"[DataAysnc] 无权限写入 {target.Name}\\{fileName}");
                     _log.Warn($"{target.Name} 无权限写入");
                 }
             }

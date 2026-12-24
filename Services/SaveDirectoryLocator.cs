@@ -4,9 +4,9 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using Dalamud.Plugin.Services;
-using FF14DataAysnc.Model;
+using DataAysnc.Model;
 
-namespace FF14DataAysnc.Services;
+namespace DataAysnc.Services;
 
 /// <summary>候选存档目录的优先级。数字越小越优先，规则按客户端发行版固定，不靠猜测。</summary>
 internal enum SaveDirectoryTier
@@ -112,7 +112,7 @@ internal sealed class SaveDirectoryLocator
 
         if (!string.IsNullOrWhiteSpace(_config.SaveDirectory))
         {
-            _log.Warning($"[FF14DataAysnc] 配置的存档目录无效：{_config.SaveDirectory}");
+            _log.Warning($"[DataAysnc] 配置的存档目录无效：{_config.SaveDirectory}");
         }
 
         return null;
@@ -128,7 +128,7 @@ internal sealed class SaveDirectoryLocator
             DateTime.UtcNow - BaseDirectoryNewestWriteUtc > StaleThreshold)
         {
             _log.Warning(
-                $"[FF14DataAysnc] 存档目录 {directory}（{reason}）最后写入是 " +
+                $"[DataAysnc] 存档目录 {directory}（{reason}）最后写入是 " +
                 $"{BaseDirectoryNewestWriteUtc.ToLocalTime():yyyy-MM-dd HH:mm}，已经很久没动过。" +
                 "如果当前正在游戏里，说明这套不是活的存档，请在插件窗口的「候选目录」里切换。");
         }
@@ -137,7 +137,7 @@ internal sealed class SaveDirectoryLocator
                                                     !string.Equals(x.Path, directory, StringComparison.OrdinalIgnoreCase)))
         {
             _log.Warning(
-                $"[FF14DataAysnc] 同时存在另一个候选目录：{other.Path}，最后写入 " +
+                $"[DataAysnc] 同时存在另一个候选目录：{other.Path}，最后写入 " +
                 $"{other.NewestWriteUtc.ToLocalTime():yyyy-MM-dd HH:mm}（{other.TierText}）");
         }
 

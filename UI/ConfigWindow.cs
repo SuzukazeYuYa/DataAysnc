@@ -5,10 +5,10 @@ using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Windowing;
-using FF14DataAysnc.Model;
-using FF14DataAysnc.Services;
+using DataAysnc.Model;
+using DataAysnc.Services;
 
-namespace FF14DataAysnc.UI;
+namespace DataAysnc.UI;
 
 internal sealed class ConfigWindow : Window
 {
@@ -58,7 +58,7 @@ internal sealed class ConfigWindow : Window
         SyncLog log,
         CharacterNameService names,
         CharacterFolderCleanup cleanup)
-        : base("角色配置同步###FF14DataAysncMainWindow")
+        : base("角色配置同步###DataAysncMainWindow")
     {
         _config = config;
         _folders = folders;

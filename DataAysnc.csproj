@@ -7,10 +7,10 @@
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <AssemblyName>FF14DataAysnc</AssemblyName>
-    <RootNamespace>FF14DataAysnc</RootNamespace>
+    <AssemblyName>DataAysnc</AssemblyName>
+    <RootNamespace>DataAysnc</RootNamespace>
     <Version>1.0.0.0</Version>
-    <Copyright>FF14DataAysnc</Copyright>
+    <Copyright>DataAysnc</Copyright>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <ProduceReferenceAssembly>false</ProduceReferenceAssembly>
@@ -24,7 +24,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <None Include="FF14DataAysnc.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="DataAysnc.json" CopyToOutputDirectory="PreserveNewest" />
     <!-- 清单里的 IconUrl 用相对路径，卫月会到插件目录下找同名文件，所以图标必须跟着产物一起走。 -->
     <None Include="Images\icon.png" Link="images\icon.png" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Dalamud.Plugin.Services;
-using FF14DataAysnc.Model;
+using DataAysnc.Model;
 
-namespace FF14DataAysnc.Services;
+namespace DataAysnc.Services;
 
 /// <summary>角色存档目录的枚举与当前角色判定。</summary>
 internal sealed class CharacterFolderService
@@ -65,12 +65,12 @@ internal sealed class CharacterFolderService
         }
         catch (IOException ex)
         {
-            _log.Error(ex, "[FF14DataAysnc] 扫描角色目录失败");
+            _log.Error(ex, "[DataAysnc] 扫描角色目录失败");
             _folders = [];
         }
         catch (UnauthorizedAccessException ex)
         {
-            _log.Error(ex, "[FF14DataAysnc] 扫描角色目录失败");
+            _log.Error(ex, "[DataAysnc] 扫描角色目录失败");
             _folders = [];
         }
 
@@ -116,7 +116,7 @@ internal sealed class CharacterFolderService
                 {
                     _warnedContentId = contentId;
                     _log.Warning(
-                        $"[FF14DataAysnc] 当前角色目录不存在：{expected}；当前存档目录 " +
+                        $"[DataAysnc] 当前角色目录不存在：{expected}；当前存档目录 " +
                         $"{BaseDirectory ?? "(未找到)"}，请在插件窗口里确认目录是否正确");
                 }
             }

@@ -2,9 +2,9 @@ using System;
 using System.IO;
 using System.Runtime.InteropServices;
 using Dalamud.Plugin.Services;
-using FF14DataAysnc.Model;
+using DataAysnc.Model;
 
-namespace FF14DataAysnc.Services;
+namespace DataAysnc.Services;
 
 /// <summary>
 /// 删除角色存档文件夹。这是全插件唯一会删掉用户数据的地方，所以约束写得比功能多：
@@ -123,7 +123,7 @@ internal sealed class CharacterFolderCleanup
 
         message = $"已删除 {display} 的存档文件夹 {folder.Name}（可在回收站还原）";
         _log.Info(message);
-        _pluginLog.Information($"[FF14DataAysnc] {message}");
+        _pluginLog.Information($"[DataAysnc] {message}");
 
         _folders.Refresh();
         return true;

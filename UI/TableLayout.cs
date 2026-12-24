@@ -1,7 +1,7 @@
 using System;
 using Dalamud.Bindings.ImGui;
 
-namespace FF14DataAysnc.UI;
+namespace DataAysnc.UI;
 
 /// <summary>
 /// 表格列宽计算。表格统一用 <see cref="ImGuiTableFlags.SizingFixedFit"/>，这样写死的像素列宽

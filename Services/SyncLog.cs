@@ -5,7 +5,7 @@ using System.IO;
 using System.Text;
 using Dalamud.Plugin.Services;
 
-namespace FF14DataAysnc.Services;
+namespace DataAysnc.Services;
 
 internal enum SyncLogLevel
 {
@@ -246,7 +246,7 @@ internal sealed class SyncLog : IDisposable
     {
         try
         {
-            _pluginLog?.Warning("[FF14DataAysnc] " + message);
+            _pluginLog?.Warning("[DataAysnc] " + message);
         }
         catch (ObjectDisposedException)
         {

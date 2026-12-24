@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Security.Cryptography;
 
-namespace FF14DataAysnc.Model;
+namespace DataAysnc.Model;
 
 /// <summary>
 /// 文件指纹。长度 + SHA-256，用来判断两个文件内容是否相同。

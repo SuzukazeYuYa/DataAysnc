@@ -1,7 +1,7 @@
 using System;
 using System.IO;
 
-namespace FF14DataAysnc.Model;
+namespace DataAysnc.Model;
 
 /// <summary>一个角色存档目录，例如 FFXIV_CHR00438D8134CE2627。</summary>
 internal sealed class CharacterFolder

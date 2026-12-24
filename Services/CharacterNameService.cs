@@ -1,11 +1,11 @@
 using System;
 using Dalamud.Plugin.Services;
 
-namespace FF14DataAysnc.Services;
+namespace DataAysnc.Services;
 
 /// <summary>
 /// 角色名缓存：存档 .DAT 里读不到自己的角色名，所以只在登录时从客户端内存取一次，
-/// 之后写进插件配置（pluginConfigs\FF14DataAysnc.json）当存档用。
+/// 之后写进插件配置（pluginConfigs\DataAysnc.json）当存档用。
 /// 记录格式为「角色名@服务器名」，避免不同服务器上的同名角色混在一起。
 /// 没登录过的角色没有名字，界面留空即可。
 /// </summary>

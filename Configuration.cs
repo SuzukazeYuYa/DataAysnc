@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using Dalamud.Configuration;
 using Dalamud.Plugin;
 
-namespace FF14DataAysnc;
+namespace DataAysnc;
 
 /// <summary>同步的触发方式。</summary>
 public enum SyncTriggerMode

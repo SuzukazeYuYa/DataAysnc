@@ -3,11 +3,11 @@ using Dalamud.Game.Command;
 using Dalamud.Interface.Windowing;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
-using FF14DataAysnc.Model;
-using FF14DataAysnc.Services;
-using FF14DataAysnc.UI;
+using DataAysnc.Model;
+using DataAysnc.Services;
+using DataAysnc.UI;
 
-namespace FF14DataAysnc;
+namespace DataAysnc;
 
 public sealed class Plugin : IDalamudPlugin
 {
@@ -26,7 +26,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly FileSyncService _sync;
     private readonly SaveWatcher _watcher;
     private readonly CharacterFolderCleanup _cleanup;
-    private readonly WindowSystem _windows = new("FF14DataAysnc");
+    private readonly WindowSystem _windows = new("DataAysnc");
     private readonly ConfigWindow _window;
     private readonly ICommandManager _commands;
     private readonly IFramework _framework;
@@ -92,10 +92,10 @@ public sealed class Plugin : IDalamudPlugin
         if (_folders.BaseDirectory is null)
         {
             _log.Warn("没有找到存档目录，请在窗口里手动指定");
-            log.Warning("[FF14DataAysnc] 没有找到存档目录");
+            log.Warning("[DataAysnc] 没有找到存档目录");
         }
 
-        log.Information("[FF14DataAysnc] 已加载");
+        log.Information("[DataAysnc] 已加载");
     }
 
     public string Name => "角色配置同步";
@@ -136,21 +136,21 @@ public sealed class Plugin : IDalamudPlugin
             var folder = _lastFolder ?? _folders.Current;
             if (folder is null)
             {
-                _pluginLog.Warning("[FF14DataAysnc] 卸载：没有当前角色，无需退出同步");
+                _pluginLog.Warning("[DataAysnc] 卸载：没有当前角色，无需退出同步");
                 return;
             }
 
             // 卫月默认只显示插件的警告及以上等级，这两条是唯一的退出取证机会，所以用 Warning 输出。
             var context = _sync.DescribeShutdownContext(folder);
-            _pluginLog.Warning($"[FF14DataAysnc] 卸载诊断：未登录={!_clientState.IsLoggedIn}；{context}");
+            _pluginLog.Warning($"[DataAysnc] 卸载诊断：未登录={!_clientState.IsLoggedIn}；{context}");
 
             var result = _sync.SyncOnShutdown(folder);
-            _pluginLog.Warning($"[FF14DataAysnc] 卸载同步：{result}");
+            _pluginLog.Warning($"[DataAysnc] 卸载同步：{result}");
         }
         catch (Exception ex)
         {
             // 卸载阶段绝不能把异常抛给卫月，否则会变成"插件卸载失败"。
-            _pluginLog.Warning(ex, "[FF14DataAysnc] 卸载同步异常");
+            _pluginLog.Warning(ex, "[DataAysnc] 卸载同步异常");
         }
     }
 

@@ -1,8 +1,8 @@
 using System;
 using System.IO;
-using FF14DataAysnc.Model;
+using DataAysnc.Model;
 
-namespace FF14DataAysnc.Services;
+namespace DataAysnc.Services;
 
 /// <summary>
 /// 监听当前角色存档目录的变化。

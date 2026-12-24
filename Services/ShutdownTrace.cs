@@ -1,7 +1,7 @@
 using System;
 using System.IO;
 
-namespace FF14DataAysnc.Services;
+namespace DataAysnc.Services;
 
 /// <summary>
 /// 退出阶段的独立取证日志，追加写入 &lt;存档根&gt;\_FfxivDataSync\shutdown.log。

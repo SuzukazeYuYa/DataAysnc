@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace FF14DataAysnc.Model;
+namespace DataAysnc.Model;
 
 /// <summary>
 /// 已知存档文件的说明与默认同步策略。
