@@ -23,12 +23,12 @@ internal static class FileCatalog
             ["LOGFLTR.DAT"] = ("聊天窗口过滤器", true),
             ["HOTBAR.DAT"] = ("热键栏内容", true),
             ["MACRO.DAT"] = ("用户宏", true),
-            ["ACQ.DAT"] = ("最近密语等社交记录", false),
-            ["GEARSET.DAT"] = ("套装列表、肖像", false),
-            ["GS.DAT"] = ("九宫幻卡卡组", false),
-            ["ITEMFDR.DAT"] = ("雇员物品顺序", false),
-            ["ITEMODR.DAT"] = ("背包/兵装库物品顺序", false),
-            ["UISAVE.DAT"] = ("UI 使用记录、肖像等", false),
+            ["ACQ.DAT"] = ("社交记录（最近密语等）", false),
+            ["GEARSET.DAT"] = ("套装列表", false),
+            ["GS.DAT"] = ("金碟游乐场记录（幻卡卡组等）", false),
+            ["ITEMFDR.DAT"] = ("雇员物品栏顺序", false),
+            ["ITEMODR.DAT"] = ("物品栏/兵装库物品顺序", false),
+            ["UISAVE.DAT"] = ("界面使用记录（含肖像）", false),
         };
 
     public static string Describe(string fileName) =>

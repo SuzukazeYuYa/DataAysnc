@@ -156,7 +156,7 @@ internal sealed class ConfigWindow : Window
             if (stale)
             {
                 ImGui.TextColored(new Vector4(0.94f, 0.42f, 0.38f, 1f),
-                    $"最后写入 {newest.ToLocalTime():yyyy-MM-dd HH:mm}，已经很久没动过，可能不是正在用的那套");
+                    $"最后写入 {newest.ToLocalTime():yyyy-MM-dd HH:mm}，很久没动过，可能不是客户端正在用的那套");
             }
             else if (newest != DateTime.MinValue)
             {
@@ -168,11 +168,16 @@ internal sealed class ConfigWindow : Window
         const float dirButtonWidth = 108f;
         var buttonHeight = ImGui.GetFrameHeight();
 
-        if (ImGui.Button("重新探测", new Vector2(dirButtonWidth, buttonHeight)))
+        if (ImGui.Button("重找目录", new Vector2(dirButtonWidth, buttonHeight)))
         {
             _locator.Resolve(forceRedetect: true);
             RefreshFiles();
-            _status = "已重新探测";
+            _status = "已重找存档目录";
+        }
+
+        if (ImGui.IsItemHovered())
+        {
+            ImGui.SetTooltip("按当前客户端的安装位置重新推断存档目录（国服走游戏目录，国际服走文档）");
         }
 
         ImGui.SameLine();
@@ -182,11 +187,16 @@ internal sealed class ConfigWindow : Window
         }
 
         ImGui.SameLine();
-        if (ImGui.Button("刷新列表", new Vector2(dirButtonWidth, buttonHeight)))
+        if (ImGui.Button("重扫文件", new Vector2(dirButtonWidth, buttonHeight)))
         {
-            // 只是重扫目录，属于即时可见的操作，不留文字回执。
+            // 只是重扫目录和文件，属于即时可见的操作，不留文字回执。
             RefreshFiles();
             _status = null;
+        }
+
+        if (ImGui.IsItemHovered())
+        {
+            ImGui.SetTooltip("重新扫描当前存档目录下的角色目录和 .DAT 文件（不改路径，也不重新推断目录）");
         }
 
         if (_status is not null)
@@ -235,7 +245,7 @@ internal sealed class ConfigWindow : Window
                     ImGui.TextDisabled(candidate.TierText);
 
                     ImGui.TableNextColumn();
-                    if (ImGui.Button("使用", new Vector2(48f, ImGui.GetFrameHeight())))
+                    if (ImGui.Button("切换", new Vector2(48f, ImGui.GetFrameHeight())))
                     {
                         _config.SaveDirectory = candidate.Path;
                         _config.Save();
@@ -282,17 +292,17 @@ internal sealed class ConfigWindow : Window
         DrawModeOption(
             SyncTriggerMode.Manual,
             "手动同步",
-            "只有点「立即同步全部」或执行 /ds sync 时才同步，平时完全不碰文件。");
+            "只在点「立即同步全部」或执行 /ds sync 时写入，平时只读不写。");
 
         DrawModeOption(
             SyncTriggerMode.LiveWatch,
             "实时监听",
-            "监听当前角色目录，文件一保存就同步过去（含登出过程中的写入）。开销极小，异常时会自动跳过。");
+            "盯着当前角色目录，文件一保存就同步过去，退出角色时的写入也算；连续写入按「合并窗口」归并成一次。");
 
         DrawModeOption(
             SyncTriggerMode.OnLogout,
             "登出时同步",
-            "平时不监听，只在退出角色回到登录界面时等待存档写完，然后批量同步一次。");
+            "平时不监听。退出角色回登录界面、或正常退出游戏时，等存档写完统一同步一次。");
 
         ImGui.Spacing();
 
@@ -375,7 +385,7 @@ internal sealed class ConfigWindow : Window
     private void DrawFileSection()
     {
         ImGui.Spacing();
-        ImGui.TextUnformatted("同步开关（勾选的文件，在当前角色发生变化后会覆盖到其他所有角色）");
+        ImGui.TextUnformatted("同步开关（勾选的文件在当前角色变化后，会覆盖到其他所有角色）");
 
         const float ruleButtonWidth = 76f;
         var ruleButtonHeight = ImGui.GetFrameHeight();
@@ -397,7 +407,7 @@ internal sealed class ConfigWindow : Window
             SetAllRules(FileCatalog.DefaultEnabled);
         }
 
-        ImGui.TextDisabled("推荐＝操作习惯、界面布局、热键栏与宏；不含装备、物品、套装、肖像");
+        ImGui.TextDisabled("推荐：界面布局、键位与操作设置、聊天过滤、热键栏、宏；不含物品、套装、社交与界面记录");
 
         // 文件清单是固定的一小批 .DAT，全部铺开展示，不给滚动条。
         const ImGuiTableFlags flags = ImGuiTableFlags.Borders
@@ -486,8 +496,8 @@ internal sealed class ConfigWindow : Window
         DrawCharacterHeader();
         ImGui.Spacing();
 
-        ImGui.TextDisabled("「作为来源」勾上，这个角色的改动才会广播出去。新角色首次登录只有系统默认配置，默认不具备来源资格，");
-        ImGui.TextDisabled("避免把默认 HUD/键位洗到其他角色身上。");
+        ImGui.TextDisabled("「作为来源」勾上，这个角色的改动才会同步给其他角色。");
+        ImGui.TextDisabled("新角色首次登录只有系统默认配置，默认不具备来源资格，避免把默认 HUD 和键位覆盖到其他角色身上。");
 
         var current = _folders.Current;
         var folders = _folders.Folders;
@@ -610,7 +620,7 @@ internal sealed class ConfigWindow : Window
                 }
                 else
                 {
-                    ImGui.TextDisabled("正常");
+                    ImGui.TextDisabled("双向同步");
                 }
 
                 // 删除只对"确认过身份"的目录开放：没拿到角色名的目录不知道是谁的，不能删。
@@ -721,7 +731,7 @@ internal sealed class ConfigWindow : Window
             ImGui.TextDisabled("全部文件会连套装、物品栏、界面存档等角色私有数据一起覆盖，只在初始化全新角色时使用。");
         }
 
-        ImGui.TextDisabled("登录中的角色，客户端会在下次保存时用内存里的旧配置覆盖写盘结果，所以目标角色必须先退出到登录界面。");
+        ImGui.TextDisabled("登录中的角色，客户端下次存盘会用内存里的旧配置覆盖拷入结果。");
         ImGui.TextDisabled($"当前共有 {folders.Count} 个角色目录，其中 {eligibleCount} 个具备来源资格。");
     }
 
@@ -762,7 +772,7 @@ internal sealed class ConfigWindow : Window
         ImGui.TextUnformatted($"确定删除角色「{characterName}」的整个存档文件夹？");
         ImGui.Spacing();
         ImGui.TextDisabled(folder.Name);
-        ImGui.TextDisabled("界面布局、键位、套装、物品栏等该角色的全部存档都会一起删除。");
+        ImGui.TextDisabled("该目录下的全部存档（界面布局、键位、套装、物品栏等）都会一起删除。");
         ImGui.TextDisabled("文件夹会移到回收站，误删可以从回收站还原。");
         ImGui.Spacing();
 
@@ -866,7 +876,7 @@ internal sealed class ConfigWindow : Window
         string tail;
         if (current is null)
         {
-            name = "未登录（进入游戏后自动开始同步）";
+            name = "未登录（进入游戏后插件自动接管）";
             tail = $"  ·  共 {folderCount} 个角色目录";
             ImGui.TextDisabled("当前角色：");
             ImGui.SameLine();

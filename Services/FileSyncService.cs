@@ -143,7 +143,7 @@ internal sealed class FileSyncService : IDisposable
     {
         if (!_registry.IsEligibleSource(source))
         {
-            _log.Warn($"{source.Name} 还不具备同步来源资格（新建/重建的存档），已拒绝把它广播出去");
+            _log.Warn($"{source.Name} 还不具备同步来源资格（新建/重建的存档），已拒绝把它的改动同步给其他角色");
             return;
         }
 
@@ -172,7 +172,7 @@ internal sealed class FileSyncService : IDisposable
 
         if (!_registry.IsEligibleSource(source))
         {
-            _log.Warn($"{source.Name} 不具备同步来源资格（新建/重建的存档），登出时不广播它的默认配置");
+            _log.Warn($"{source.Name} 不具备同步来源资格（新建/重建的存档），登出时不同步它的默认配置");
             return;
         }
 
