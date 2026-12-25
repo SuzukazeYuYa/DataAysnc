@@ -4,8 +4,9 @@
   "Punchline": "让所有角色共用一套操作习惯",
   "Description": "逐项勾选同步 HUD 布局、键位、操作设置等配置，支持手动、实时监听、登出三种触发。套装、物品栏等角色私有数据默认排除。",
   "InternalName": "DataAysnc",
-  "IconUrl": "https://raw.githubusercontent.com/SuzukazeYuYa/DataAysnc/2be6070/Images/icon.png",
-  "AssemblyVersion": "1.9.0.1",
+  "RepoUrl": "https://github.com/SuzukazeYuYa/DataAysnc",
+  "IconUrl": "https://raw.githubusercontent.com/SuzukazeYuYa/DataAysnc/main/Images/icon.png",
+  "AssemblyVersion": "1.9.0.2",
   "ApplicableVersion": "any",
   "DalamudApiLevel": 15,
   "Tags": [
